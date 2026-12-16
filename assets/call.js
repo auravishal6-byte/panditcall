@@ -48,6 +48,7 @@
   }
   function closeAt(d) { return d.t + d.m * 60000 + CLOSE_LATE; }
   function appIdOf() { return (data && data.a ? String(data.a) : '').trim(); }
+  function tokenOf() { return (data && data.tk ? String(data.tk) : '').trim(); }
   function channelOf() { return 'pc_' + data.i; }
 
   /* ---------- is phone par call ka record ---------- */
@@ -171,8 +172,11 @@
     var text = 'Agora se connection nahi bana. Internet check karke dobara koshish karo.';
     var appIdProblem = false;
     var showCode = true;
+    var tokenProblem = false;
 
-    if (/dynamic use static key|invalid token|token expired|authorized failed/i.test(msg)) {
+    if (/token/i.test(code) || /token/i.test(msg)) {
+      tokenProblem = true;
+    } else if (/dynamic use static key|authorized failed/i.test(msg)) {
       title = 'Is App ID me Token chahiye';
       text = 'Aapke Agora project me App Certificate on hai (Secured mode), isliye bina token call jud nahi sakti. Agora Console me naya project Testing mode (sirf App ID) me banao aur wo App ID Settings me daalo.';
       appIdProblem = true;
@@ -199,7 +203,22 @@
 
     if (timer) { clearInterval(timer); timer = null; }
     cleanup();
+    if (tokenProblem) {
+      showTokenGate(
+        'Link ka time khatam',
+        'Is link ka call token purana ho gaya hai, isliye call jud nahi saki. Nayi call ke liye naya link banwao.'
+      );
+      return;
+    }
     showAppIdGate(title, text, (showCode && code) ? String(code) : '', appIdProblem);
+  }
+
+  function showTokenGate(title, text) {
+    showGate('gate-token');
+    $('tokenTitle').textContent = title;
+    $('tokenText').textContent = text;
+    $('tokenCard').innerHTML = data ? detailsRows(data) : '';
+    $('tokenCard').hidden = !data;
   }
 
   function showAppIdGate(title, text, code, appIdProblem) {
@@ -251,6 +270,13 @@
         'App ID nahi mila',
         'Is link me Agora App ID nahi hai, isliye call nahi jud sakti. App banao wale phone par Settings me App ID daalo, phir naya link banao.',
         '', true
+      );
+      return;
+    }
+    if (!tokenOf()) {
+      showTokenGate(
+        'Link purana hai',
+        'Is link me call token nahi hai, isliye call jud nahi sakti. Vishal ji se naya link banwaein.'
       );
       return;
     }
@@ -319,7 +345,7 @@
         }
       });
 
-      await client.join(appId, channelOf(), null, null);
+      await client.join(appId, channelOf(), tokenOf(), null);
       joined = true;
       await createTracks();
       var pubs = [];
@@ -443,9 +469,14 @@
     if (data.k === 'audio') {
       $('joinSub').textContent = 'Neeche wala button dabao, browser mic ki permission maangega.';
     }
-    if (!appIdOf()) {
+    var noAppId = !appIdOf(), noToken = !tokenOf();
+    if (noAppId || noToken) {
       $('joinWarn').hidden = false;
-      $('joinWarn').textContent = 'Is link me Agora App ID nahi hai, isliye call jud nahi sakti. Vishal ji se naya link banwaein. (App banane wale phone par Settings me App ID daalna hoga.)';
+      $('joinWarn').textContent = (noAppId && noToken)
+        ? 'Ye link purana hai: isme Agora App ID aur call token dono nahi hain. Vishal ji se naya link banwaein.'
+        : (noAppId
+            ? 'Is link me Agora App ID nahi hai, isliye call jud nahi sakti. Vishal ji se naya link banwaein.'
+            : 'Is link me call token nahi hai, isliye call jud nahi sakti. Vishal ji se naya link banwaein.');
       var jb = $('btnJoin');
       jb.disabled = true;
       jb.textContent = 'Call jud nahi sakti';
