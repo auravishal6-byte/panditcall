@@ -116,7 +116,18 @@
     return isNaN(ms) ? null : ms;
   }
 
+  function renderAppIdBanner() {
+    var b = $('appIdBanner');
+    if (b) b.hidden = !!(state.settings.appId && state.settings.appId.trim());
+  }
+
   function generate() {
+    if (!state.settings.appId || !state.settings.appId.trim()) {
+      renderAppIdBanner();
+      toast('Pehle Settings me Agora App ID daalo');
+      show('settings');
+      return;
+    }
     var pandit = $('fPandit').value.trim();
     var customer = $('fCustomer').value.trim();
     if (!pandit) { toast('Pandit ka naam likho'); $('fPandit').focus(); return; }
@@ -361,10 +372,13 @@
       if (n) mark(n.dataset.no, 'missed');
     });
 
+    $('btnGoSettings').addEventListener('click', function () { show('settings'); });
+
     $('btnSaveSettings').addEventListener('click', function () {
       state.settings.pandit = $('sPandit').value.trim();
       state.settings.appId = $('sAppId').value.trim();
       save();
+      renderAppIdBanner();
       if (state.settings.pandit && !$('fPandit').value) $('fPandit').value = state.settings.pandit;
       toast('Save ho gaya');
     });
@@ -384,8 +398,12 @@
     $('btnInstall').addEventListener('click', doInstall);
     $('btnInstall2').addEventListener('click', doInstall);
 
+    renderAppIdBanner();
     renderToday();
     renderHistory();
+
+    if (location.hash === '#settings') show('settings');
+    else if (location.hash === '#history') show('history');
 
     // har 30 second status refresh
     setInterval(function () { renderToday(); renderHistory(); }, 30000);
