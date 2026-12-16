@@ -170,12 +170,19 @@
     var title = 'Connection nahi bana';
     var text = 'Agora se connection nahi bana. Internet check karke dobara koshish karo.';
     var appIdProblem = false;
+    var showCode = true;
 
-    if (code === 'INVALID_VENDOR_KEY' || code === 'INVALID_APP_ID' ||
+    if (/dynamic use static key|invalid token|token expired|authorized failed/i.test(msg)) {
+      title = 'Is App ID me Token chahiye';
+      text = 'Aapke Agora project me App Certificate on hai (Secured mode), isliye bina token call jud nahi sakti. Agora Console me naya project Testing mode (sirf App ID) me banao aur wo App ID Settings me daalo.';
+      appIdProblem = true;
+      showCode = false;
+    } else if (code === 'INVALID_VENDOR_KEY' || code === 'INVALID_APP_ID' ||
         /vendor key|app ?id/i.test(msg) || code === 'INVALID_PARAMS') {
       title = 'App ID galat lag raha hai';
       text = 'Agora Console se poora App ID copy karke Settings me daalo. Testing mode wala project hona chahiye.';
       appIdProblem = true;
+      showCode = false;
     } else if (code === 'CAN_NOT_GET_GATEWAY_SERVER' || code === 'CAN_NOT_GET_PROXY_SERVER') {
       title = 'Agora server se connection nahi bana';
       text = 'Internet check karo. Agar internet theek hai to App ID galat ho sakta hai.';
@@ -192,7 +199,7 @@
 
     if (timer) { clearInterval(timer); timer = null; }
     cleanup();
-    showAppIdGate(title, text, code ? String(code) : '', appIdProblem);
+    showAppIdGate(title, text, (showCode && code) ? String(code) : '', appIdProblem);
   }
 
   function showAppIdGate(title, text, code, appIdProblem) {
