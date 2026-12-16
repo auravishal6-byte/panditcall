@@ -3,7 +3,8 @@
 Pandit aur graahak ke liye call link banane, call room kholne aur hisaab rakhne ka app.
 Ek hi web app, teen hisse: **admin dashboard**, **call room**, **call history**.
 
-Koi server nahi, koi database nahi, koi mahina-shulk nahi. Sab kuch phone me save hota hai.
+Aawaz aur video **Agora** se jaate hain (browser ka WebRTC). Koi apna server nahi, koi database nahi,
+koi mahina-shulk nahi. Link, history, settings — sab kuch phone me save hota hai.
 
 ---
 
@@ -18,8 +19,9 @@ Koi server nahi, koi database nahi, koi mahina-shulk nahi. Sab kuch phone me sav
 **2. Call room (`call.html`)**
 - Link kholte hi room dikhta hai, bina login, bina number
 - Camera aur mic ki permission maangta hai, apna preview dikhata hai
+- **Asli call**: dono side Agora se jude, doosre side ka video bade seat me, apna chhote preview me
 - Mic aur camera ke toggle
-- Timer room khulte hi chalu, samay poora hote hi room khud band
+- Timer room khulte hi chalu, samay poora hote hi room khud band (channel chhod kar, link dead)
 - Link ka apna window hai: samay se 15 minute pehle khulta hai, aur avadhi ke 10 minute baad hamesha ke liye band
 - Jo call ek baar khatam ho gayi, wo link us phone par dobara nahi khulta
 
@@ -30,23 +32,43 @@ Koi server nahi, koi database nahi, koi mahina-shulk nahi. Sab kuch phone me sav
 
 ---
 
-## Abhi kya asli hai, kya baaki hai
+## Ek baar ka setup: Agora App ID
 
-| Cheez | Abhi |
+Call judne ke liye Agora App ID chahiye. Ye aapko khud lena hai (main account nahi bana sakta):
+
+1. [console.agora.io](https://console.agora.io) par account banao (free)
+2. Naya project banao aur **Testing mode** chuno (sirf App ID, token nahi)
+3. Project ka **App ID** copy karo
+4. App me **Settings** tab → **Agora App ID** me paste karo → **Save karo**
+
+Free plan me har mahine 10,000 RTC minute milte hain (audio + video milaakar).
+
+App ID daalne se pehle: dashboard par peeli patti dikhti hai, Generate button kaam nahi karta,
+aur call room me saaf likha aata hai ki App ID chahiye — jhoot me "connected" kuch nahi dikhta.
+App ID galat ho to room "App ID galat lag raha hai" bolta hai, chup-chaap load hota rehta nahi.
+
+**Do baatein jo jaanni chahiye:**
+- App ID link ke andar chala jaata hai, aur link WhatsApp par jaata hai. Yani jise link mila use App ID
+  dikh sakta hai. Testing mode me App ID se koi bhi us channel me aa sakta hai. Ghar-pariwar ke kaam ke liye
+  theek hai; bahar ke logon ko link dena ho to token server (chhota free Cloudflare Worker) lagega.
+- Testing mode Agora ke niyam se sirf testing ke liye hai. Bahut zyada public use se pehle token server
+  banana behtar hai.
+
+---
+
+## Abhi kya test hua, kya baaki hai
+
+| Cheez | Haal |
 |---|---|
-| Link banna, copy, WhatsApp share | asli |
-| Call room, camera preview, mic/cam toggle | asli (browser ka apna camera) |
-| Countdown timer, samay poora hote hi cut | asli |
-| Link ka expire hona | asli |
-| History + CSV | asli |
-| **Doosre side se aawaz/video aana** | **nahi** — Agora judne ke baad |
+| Link banna, copy, WhatsApp share | test hua |
+| App ID na ho to saaf message + Settings ka button | test hua |
+| App ID galat ho to "App ID galat lag raha hai" | test hua (galat App ID se asli Agora tak) |
+| Room ke states: jud raha / intezaar / jud gaya / reconnect / fail | test hua |
+| Timer poora hote hi room band, link dead | test hua |
+| Offline par app khulta hai (PWA cache) | test hua |
+| **Do phone par asli aawaz aur video** | **baaki** — pehla asli test aapke App ID aur do phone par |
 
-Doosre side ka video abhi nahi aata kyunki WebRTC service (Agora) nahi judi hai. Room me saaf likha hai:
-"Call service baad me judega". Kuch bhi jhoot me "connected" nahi dikhata.
-
-**Agora judne par (agle step):** Settings me App ID daalna, aur `assets/call.js` ke upar wala TODO block bhar dena.
-Agora Console me project banate waqt **Testing mode** chuno (sirf App ID, token nahi) — tab token server ki zarurat nahi padti.
-Free plan me har mahine 10,000 RTC minute milte hain.
+Do phone wala test hi asli saboot hai. Wahan tak kuch bhi "chal raha hai" nahi kaha gaya.
 
 ---
 
@@ -79,7 +101,7 @@ index.html            admin dashboard
 call.html             call room
 assets/app.css        design
 assets/admin.js       link, history, CSV, settings
-assets/call.js        call room, timer, expiry  (Agora TODO sabse upar)
+assets/call.js        call room: Agora join, tracks, states, timer, expiry
 assets/fonts/         Inter
 icons/                PWA icons
 manifest.webmanifest  PWA
@@ -91,8 +113,8 @@ sw.js                 offline cache
 Repo public hona chahiye (free plan). Settings → Pages → Branch: `main`, folder `/ (root)`.
 Site: `https://<username>.github.io/panditcall/`
 
-Naya version: files update karo, `sw.js` me `CACHE` ka naam badal do (`panditcall-v2`), phir push.
+Naya version: files update karo, `sw.js` me `CACHE` ka naam badal do (`panditcall-v1.2`), phir push.
 
 ---
 
-PanditCall v1.0 · Made by Vishal
+PanditCall v1.1 · Made by Vishal
