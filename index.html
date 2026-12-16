@@ -33,7 +33,7 @@
   <main class="view" id="view-link">
     <div class="banner" id="appIdBanner" hidden>
       <svg style="flex:0 0 auto;margin-top:1px" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A8640B" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.5M12 7.6v.6"/></svg>
-      <div><b>Agora App ID chahiye.</b> Iske bina call jud nahi sakti. Settings me App ID daalo. <button id="btnGoSettings" style="text-decoration:underline;font-weight:800;color:#7A5417;font-size:12px;padding:0">Settings kholo</button></div>
+      <div><span id="appIdBannerText"><b>Agora App ID aur App Certificate chahiye.</b> Inke bina call jud nahi sakti. Settings me dono daalo.</span> <button id="btnGoSettings" style="text-decoration:underline;font-weight:800;color:#7A5417;font-size:12px;padding:0">Settings kholo</button></div>
     </div>
 
     <div class="card">
@@ -143,7 +143,11 @@
         <label class="label" for="sAppId">Agora App ID</label>
         <input class="input" id="sAppId" type="text" placeholder="console.agora.io se milega" autocomplete="off" spellcheck="false">
       </div>
-      <p class="hint" style="text-align:left;margin:0 0 12px">Agora Console me project banao, <b>Testing mode</b> (sirf App ID) chuno, aur wahan se poora App ID yahan paste karo. Iske bina call room jud nahi sakta.</p>
+      <div class="field" style="margin-bottom:6px">
+        <label class="label" for="sCert">Agora App Certificate</label>
+        <input class="input" id="sCert" type="password" placeholder="Primary certificate (secret)" autocomplete="off" spellcheck="false">
+      </div>
+      <p class="hint" style="text-align:left;margin:0 0 12px">Agora Console → apna project → <b>Manage credentials</b>. Wahan App ID aur uske neeche <b>Primary certificate</b> milega. Dono yahan daalo. Certificate sirf is phone me rehta hai, kisi link me nahi jaata: link me sirf us call ka chhota token jaata hai jo usi call ke ant tak chalta hai.</p>
       <button class="btn btn-dark btn-sm" id="btnSaveSettings">Save karo</button>
     </div>
 
@@ -158,7 +162,7 @@
       <button class="btn btn-ghost btn-sm" id="btnInstall2">Install karo</button>
     </div>
 
-    <p class="hint" style="margin-top:4px">PanditCall v1.1 &middot; Made by Vishal</p>
+    <p class="hint" style="margin-top:4px">PanditCall v1.2 &middot; Made by Vishal</p>
   </main>
 
   <nav class="nav" id="nav">
