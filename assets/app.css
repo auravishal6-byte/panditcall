@@ -168,6 +168,11 @@ main.view{flex:1;padding:4px 18px calc(96px + env(safe-area-inset-bottom));displ
 .stage:after{content:"";position:absolute;inset:0;background:radial-gradient(120% 70% at 50% 0%,rgba(232,163,60,.10),transparent 62%);pointer-events:none}
 .pip{position:absolute;right:10px;bottom:10px;width:98px;height:134px;border-radius:15px;overflow:hidden;border:1px solid rgba(255,255,255,.18);background:linear-gradient(160deg,#4A382C,#2A1F18);z-index:4;box-shadow:0 12px 26px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
 .pip video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.player{position:absolute;inset:0;overflow:hidden}
+.player video{width:100%;height:100%;object-fit:cover;display:block}
+.pip .player{position:absolute;inset:0}
+.pip .player video{transform:scaleX(-1)}
+.player.remote video{transform:none}
 .pip .avatar{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff}
 .pip .lbl{position:absolute;left:0;right:0;bottom:0;z-index:3;font-size:9px;font-weight:800;letter-spacing:.06em;text-align:center;padding:5px 0 6px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.55))}
 .camoff{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:2}
@@ -197,3 +202,17 @@ main.view{flex:1;padding:4px 18px calc(96px + env(safe-area-inset-bottom));displ
 .gcard .kv:last-child{border-bottom:0}
 .gate .btn{margin-top:6px}
 .gate .ghost{font-size:12px;font-weight:700;color:rgba(255,255,255,.5)}
+
+/* connection state badge */
+.badge-soon.joining{background:rgba(232,163,60,.14);border-color:rgba(232,163,60,.34);color:#F3C583}
+.badge-soon.waiting{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16);color:rgba(255,255,255,.75)}
+.badge-soon.connected{background:rgba(63,191,127,.16);border-color:rgba(63,191,127,.42);color:#8CE7B8}
+.badge-soon.reconnecting{background:rgba(232,163,60,.16);border-color:rgba(232,163,60,.42);color:#F3C583}
+.badge-soon.failed{background:rgba(224,64,47,.16);border-color:rgba(224,64,47,.42);color:#FFB4A8}
+.badge-soon .bdot{width:7px;height:7px;border-radius:50%;background:currentColor;display:block}
+.cbtn[disabled]{opacity:.4}
+
+.stage > .badge-soon{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:6;margin:0;backdrop-filter:blur(8px);background-color:rgba(15,12,10,.62)}
+.stage > .badge-soon.connected{background-color:rgba(15,40,30,.72)}
+.stage > .badge-soon.failed{background-color:rgba(50,16,12,.78)}
+.btn[disabled]{opacity:.45}
