@@ -6,7 +6,66 @@
   var OPEN_EARLY_MIN = 15;   // link khulta hai itne minute pehle
   var CLOSE_LATE_MIN = 10;   // aur itne minute baad band
 
-  var state = { settings: { pandit: '', appId: '' }, rooms: [] };
+  /* ---------- Agora token (AccessToken2 / 007), browser me hi banta hai ----------
+     App ID + App Certificate se, WebCrypto HMAC-SHA256. Agora ke official
+     agora-token AccessToken2.build() se byte-for-byte same output deta hai. */
+  function tkU16(n) { var b = new Uint8Array(2); b[0] = n & 255; b[1] = (n >> 8) & 255; return b; }
+  function tkU32(n) { var b = new Uint8Array(4); b[0] = n & 255; b[1] = (n >>> 8) & 255; b[2] = (n >>> 16) & 255; b[3] = (n >>> 24) & 255; return b; }
+  function tkCat(list) {
+    var len = 0, i;
+    for (i = 0; i < list.length; i++) len += list[i].length;
+    var out = new Uint8Array(len), off = 0;
+    for (i = 0; i < list.length; i++) { out.set(list[i], off); off += list[i].length; }
+    return out;
+  }
+  function tkStr(s) { var b = new TextEncoder().encode(String(s)); return tkCat([tkU16(b.length), b]); }
+  function tkBytes(b) { return tkCat([tkU16(b.length), b]); }
+  function tkB64(bytes) {
+    var s = '', i, chunk = 0x8000;
+    for (i = 0; i < bytes.length; i += chunk) s += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    return btoa(s);
+  }
+  function tkHmac(key, msg) {
+    return crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+      .then(function (k) { return crypto.subtle.sign('HMAC', k, msg); })
+      .then(function (sig) { return new Uint8Array(sig); });
+  }
+  function tkDeflate(bytes) {
+    var cs = new CompressionStream('deflate');
+    var w = cs.writable.getWriter();
+    w.write(bytes); w.close();
+    return new Response(cs.readable).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
+  function buildToken(opt) {
+    var appId = String(opt.appId || '').trim();
+    var cert = String(opt.cert || '').trim();
+    if (!/^[0-9a-fA-F]{32}$/.test(appId)) return Promise.reject(new Error('App ID 32 hex character ka hona chahiye'));
+    if (!/^[0-9a-fA-F]{32}$/.test(cert)) return Promise.reject(new Error('App Certificate 32 hex character ka hona chahiye'));
+    var channel = String(opt.channel || '');
+    if (!channel) return Promise.reject(new Error('channel khaali hai'));
+    var expire = Math.floor(opt.expire);
+    if (!(expire > 0)) return Promise.reject(new Error('expire galat hai'));
+    var issueTs = Math.floor(opt.issueTs || (Date.now() / 1000));
+    var salt = opt.salt || (Math.floor(Math.random() * 99999999) + 1);
+    var certBytes = new TextEncoder().encode(cert);
+    var signKey;
+    return tkHmac(tkU32(issueTs), certBytes)
+      .then(function (k) { signKey = k; return tkHmac(tkU32(salt), signKey); })
+      .then(function (k) {
+        signKey = k;
+        var priv = tkU16(4), e = expire;
+        [1, 2, 3, 4].forEach(function (p) { priv = tkCat([priv, tkU16(p), tkU32(e)]); });
+        var service = tkCat([tkU16(1), priv, tkStr(channel), tkStr('')]);
+        var info = tkCat([tkStr(appId), tkU32(issueTs), tkU32(expire), tkU32(salt), tkU16(1), service]);
+        return tkHmac(signKey, info).then(function (sig) {
+          return tkCat([tkBytes(sig), info]);
+        });
+      })
+      .then(tkDeflate)
+      .then(function (packed) { return '007' + tkB64(packed); });
+  }
+
+  var state = { settings: { pandit: '', appId: '', cert: '' }, rooms: [] };
   var filter = 'all';
   var lastRoom = null;
   var deferredPrompt = null;
@@ -18,7 +77,7 @@
       if (raw) {
         var o = JSON.parse(raw);
         if (o && typeof o === 'object') {
-          state.settings = Object.assign({ pandit: '', appId: '' }, o.settings || {});
+          state.settings = Object.assign({ pandit: '', appId: '', cert: '' }, o.settings || {});
           state.rooms = Array.isArray(o.rooms) ? o.rooms : [];
         }
       }
@@ -83,10 +142,38 @@
   function stateClass(s) {
     return { completed: 'ok', missed: 'miss', upcoming: 'new', live: 'wait', due: 'new' }[s];
   }
+  function channelOf(r) { return 'pc_' + r.id; }
   function callLink(r) {
-    var payload = { v: 1, i: r.id, p: r.pandit, c: r.customer, t: r.start, m: r.dur, k: r.type, a: state.settings.appId || '' };
+    /* token link me jaata hai, certificate kabhi nahi */
+    var payload = { v: 1, i: r.id, p: r.pandit, c: r.customer, t: r.start, m: r.dur, k: r.type,
+                    a: state.settings.appId || '', tk: r.token || '' };
     var base = new URL('call.html', location.href).href;
     return base + '#r=' + b64u(JSON.stringify(payload));
+  }
+  function hasKeys() {
+    return !!((state.settings.appId || '').trim() && (state.settings.cert || '').trim());
+  }
+  function mintFor(r) {
+    var appId = (state.settings.appId || '').trim();
+    var cert = (state.settings.cert || '').trim();
+    if (!appId || !cert) return Promise.resolve('');
+    return buildToken({
+      appId: appId, cert: cert, channel: channelOf(r), uid: 0,
+      expire: Math.floor(closeAt(r) / 1000)
+    }).catch(function () { return ''; });
+  }
+  function ensureLink(r) {
+    if (r.token) return Promise.resolve(callLink(r));
+    return mintFor(r).then(function (tk) {
+      if (!tk) {
+        toast('Settings me Agora App ID aur App Certificate daalo');
+        show('settings');
+        return '';
+      }
+      r.token = tk;
+      save();
+      return callLink(r);
+    });
   }
   function typeWord(k) { return k === 'audio' ? 'Audio call' : 'Video call'; }
 
@@ -118,13 +205,22 @@
 
   function renderAppIdBanner() {
     var b = $('appIdBanner');
-    if (b) b.hidden = !!(state.settings.appId && state.settings.appId.trim());
+    if (!b) return;
+    b.hidden = hasKeys();
+    var txt = $('appIdBannerText');
+    if (txt) {
+      var appId = (state.settings.appId || '').trim();
+      var cert = (state.settings.cert || '').trim();
+      if (!appId && !cert) txt.innerHTML = '<b>Agora App ID aur App Certificate chahiye.</b> Inke bina call jud nahi sakti. Settings me dono daalo.';
+      else if (!appId) txt.innerHTML = '<b>Agora App ID chahiye.</b> Settings me App ID daalo.';
+      else txt.innerHTML = '<b>Agora App Certificate chahiye.</b> Iske bina link ka token nahi ban sakta. Settings me Primary certificate daalo.';
+    }
   }
 
-  function generate() {
-    if (!state.settings.appId || !state.settings.appId.trim()) {
+  async function generate() {
+    if (!hasKeys()) {
       renderAppIdBanner();
-      toast('Pehle Settings me Agora App ID daalo');
+      toast('Pehle Settings me Agora App ID aur App Certificate daalo');
       show('settings');
       return;
     }
@@ -140,6 +236,13 @@
       start: start, dur: chosenDur(), type: chosenType(),
       created: Date.now(), status: 'auto', actual: null
     };
+    var tk = await mintFor(room);
+    if (!tk) {
+      toast('Token nahi bana. Settings me App ID aur App Certificate check karo.');
+      show('settings');
+      return;
+    }
+    room.token = tk;
     state.rooms.push(room);
     save();
     lastRoom = room;
@@ -149,8 +252,10 @@
   }
 
   /* ---------- sheet ---------- */
-  function showSheet(r) {
-    $('shLink').textContent = callLink(r).replace(/^https?:\/\//, '');
+  async function showSheet(r) {
+    var link = await ensureLink(r);
+    if (!link) { hideSheet(); return; }
+    $('shLink').textContent = link.replace(/^https?:\/\//, '');
     $('shOpen').textContent = hhmm(openAt(r));
     $('shClose').textContent = hhmm(closeAt(r));
     $('shDur').textContent = r.dur + ' min';
@@ -170,7 +275,8 @@
   }
   function copyLink() {
     if (!lastRoom) return;
-    var link = callLink(lastRoom);
+    ensureLink(lastRoom).then(function (link) {
+      if (!link) return;
     var done = function () {
       var cb = $('shCopy');
       cb.classList.add('done');
@@ -180,6 +286,7 @@
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(link).then(done, function () { legacyCopy(link); done(); });
     } else { legacyCopy(link); done(); }
+    });
   }
   function legacyCopy(text) {
     var ta = document.createElement('textarea');
@@ -190,13 +297,16 @@
   }
   function shareWhatsApp() {
     if (!lastRoom) return;
-    var r = lastRoom, link = callLink(r);
+    var r = lastRoom;
+    ensureLink(r).then(function (link) {
+    if (!link) return;
     var msg = 'Namaste 🙏\n' +
       r.pandit + ' ji aur ' + r.customer + ' ji,\n' +
       dayShort(r.start) + ' ko ' + hhmm(r.start) + ' par ' + r.dur + ' minute ki ' + (r.type === 'audio' ? 'audio' : 'video') + ' call hai.\n\n' +
       'Is link par tap karke call join karein:\n' + link + '\n\n' +
       'Link sirf is call ke liye hai, samay poora hote hi band ho jayega.';
     window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+    });
   }
 
   /* ---------- today list ---------- */
@@ -330,6 +440,7 @@
     $('fPandit').value = state.settings.pandit || '';
     $('sPandit').value = state.settings.pandit || '';
     $('sAppId').value = state.settings.appId || '';
+    if ($('sCert')) $('sCert').value = state.settings.cert || '';
 
     $('segDur').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
@@ -377,6 +488,7 @@
     $('btnSaveSettings').addEventListener('click', function () {
       state.settings.pandit = $('sPandit').value.trim();
       state.settings.appId = $('sAppId').value.trim();
+      state.settings.cert = $('sCert').value.trim();
       save();
       renderAppIdBanner();
       if (state.settings.pandit && !$('fPandit').value) $('fPandit').value = state.settings.pandit;
