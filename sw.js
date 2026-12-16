@@ -1,5 +1,5 @@
 /* PanditCall service worker */
-var CACHE = 'panditcall-v1.1';
+var CACHE = 'panditcall-v1.1-1';
 var SHELL = [
   './',
   './index.html',
