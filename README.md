@@ -32,41 +32,45 @@ koi mahina-shulk nahi. Link, history, settings — sab kuch phone me save hota h
 
 ---
 
-## Ek baar ka setup: Agora App ID
+## Ek baar ka setup: Agora App ID + App Certificate
 
-Call judne ke liye Agora App ID chahiye. Ye aapko khud lena hai (main account nahi bana sakta):
+Call judne ke liye Agora chahiye. Account aapko khud banana hai (main nahi bana sakta):
 
-1. [console.agora.io](https://console.agora.io) par account banao (free)
-2. Naya project banao aur **Testing mode** chuno (sirf App ID, token nahi)
-3. Project ka **App ID** copy karo
-4. App me **Settings** tab → **Agora App ID** me paste karo → **Save karo**
+1. [console.agora.io](https://console.agora.io) par account banao (free, card nahi lagta)
+2. Project banao
+3. Project card par **Manage credentials** kholo. Wahan do cheezein dikhengi: **App ID** aur
+   **Primary certificate**
+4. App me **Settings** tab kholo aur dono paste karo: App ID aur App Certificate. **Save karo**
 
 Free plan me har mahine 10,000 RTC minute milte hain (audio + video milaakar).
 
-App ID daalne se pehle: dashboard par peeli patti dikhti hai, Generate button kaam nahi karta,
-aur call room me saaf likha aata hai ki App ID chahiye — jhoot me "connected" kuch nahi dikhta.
-App ID galat ho to room "App ID galat lag raha hai" bolta hai, chup-chaap load hota rehta nahi.
+### Certificate aur token ka hisaab
 
-**Do baatein jo jaanni chahiye:**
-- App ID link ke andar chala jaata hai, aur link WhatsApp par jaata hai. Yani jise link mila use App ID
-  dikh sakta hai. Testing mode me App ID se koi bhi us channel me aa sakta hai. Ghar-pariwar ke kaam ke liye
-  theek hai; bahar ke logon ko link dena ho to token server (chhota free Cloudflare Worker) lagega.
-- Testing mode Agora ke niyam se sirf testing ke liye hai. Bahut zyada public use se pehle token server
-  banana behtar hai.
+- **App Certificate sirf aapke phone me rehta hai.** Kisi link me, kisi file me, kahin nahi jaata.
+- Jab aap **Generate Call Link** dabate ho, app usi waqt us call ke liye ek **token** banata hai
+  (us room ka naam, dono side ke liye ek hi, aur samay ki seema) aur wahi token link me jaata hai.
+- Token ki expiry = call ka ant + 10 minute, yani link ke band hone ke saath hi token bhi khatam.
+- Isliye jo link bana hai wo sirf usi call ke liye kaam karta hai. Purane link ka token khatam hone par
+  room saaf bolta hai: "Link ka time khatam".
+- App ID aur certificate dono ke bina dashboard link nahi banata; peeli patti Settings par bhejti hai.
 
----
+**Ek baat saaf samajh lo:** token ke andar us room ka access hai. Jise link milega wo us call me aa sakta hai.
+Bahar ke logon ko link dena ho to ek chhota token server (free Cloudflare Worker) lagega, jahan certificate
+server par rahe aur app har call par token mange.
 
 ## Abhi kya test hua, kya baaki hai
 
 | Cheez | Haal |
 |---|---|
 | Link banna, copy, WhatsApp share | test hua |
-| App ID na ho to saaf message + Settings ka button | test hua |
+| Link me token banta hai, certificate link me nahi jaata | test hua (Agora ki official library se token verify kiya) |
+| App ID ya certificate na ho to saaf message + Settings ka button | test hua |
 | App ID galat ho to "App ID galat lag raha hai" | test hua (galat App ID se asli Agora tak) |
-| Room ke states: jud raha / intezaar / jud gaya / reconnect / fail | test hua |
+| Token purana ho to "Link ka time khatam" | code me hai, asli call par test hoga |
+| Room ke states: jud raha / intezaar / jud gaya / reconnect / fail | test hua (SDK stub se) |
 | Timer poora hote hi room band, link dead | test hua |
 | Offline par app khulta hai (PWA cache) | test hua |
-| **Do phone par asli aawaz aur video** | **baaki** — pehla asli test aapke App ID aur do phone par |
+| **Do phone par asli aawaz aur video** | **baaki** — pehla asli test do phone par |
 
 Do phone wala test hi asli saboot hai. Wahan tak kuch bhi "chal raha hai" nahi kaha gaya.
 
@@ -101,7 +105,8 @@ index.html            admin dashboard
 call.html             call room
 assets/app.css        design
 assets/admin.js       link, history, CSV, settings
-assets/call.js        call room: Agora join, tracks, states, timer, expiry
+assets/admin.js       + token minter (Agora AccessToken2, browser me)
+assets/call.js        call room: Agora join with token, tracks, states, timer, expiry
 assets/fonts/         Inter
 icons/                PWA icons
 manifest.webmanifest  PWA
@@ -113,8 +118,8 @@ sw.js                 offline cache
 Repo public hona chahiye (free plan). Settings → Pages → Branch: `main`, folder `/ (root)`.
 Site: `https://<username>.github.io/panditcall/`
 
-Naya version: files update karo, `sw.js` me `CACHE` ka naam badal do (`panditcall-v1.2`), phir push.
+Naya version: files update karo, `sw.js` me `CACHE` ka naam badal do (`panditcall-v1.3`), phir push.
 
 ---
 
-PanditCall v1.1 · Made by Vishal
+PanditCall v1.2 · Made by Vishal
